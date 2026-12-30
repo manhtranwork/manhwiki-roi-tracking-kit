@@ -1,0 +1,68 @@
+{
+  "name": "ManhWiki - Speed-to-Lead <10s (Webhook -> Google Sheets -> Telegram)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "manhwiki-lead-intake",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-intake",
+      "name": "1. Nhận Lead Website",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 260]
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || $input.first().json;\nconst cleanPhone = String(b.phone || '').replace(/[^0-9+]/g, '');\nreturn [{\n  json: {\n    timestamp_vn: new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }),\n    name: String(b.name || 'Khách mới').trim(),\n    phone: cleanPhone,\n    email: String(b.email || '').trim().toLowerCase(),\n    interest: String(b.interest || 'Chưa chọn gói').trim(),\n    utm_source: String(b.utm_source || 'direct').toLowerCase(),\n    utm_medium: String(b.utm_medium || 'none').toLowerCase(),\n    utm_campaign: String(b.utm_campaign || 'none').toLowerCase(),\n    utm_content: String(b.utm_content || 'none').toLowerCase()\n  }\n}];"
+      },
+      "id": "normalize-lead",
+      "name": "2. Chuẩn hoá SĐT & UTM",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 260]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": "REPLACE_WITH_GOOGLE_SHEET_ID",
+        "sheetName": "Leads",
+        "columns": {
+          "mappingMode": "autoMapInputData"
+        }
+      },
+      "id": "save-sheet",
+      "name": "3. Lưu Google Sheets CRM",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [710, 180]
+    },
+    {
+      "parameters": {
+        "chatId": "REPLACE_WITH_TELEGRAM_CHAT_ID",
+        "text": "=🔥 LEAD MỚI TỪ WEBSITE (<10s)\n• Khách: {{ $json.name }}\n• SĐT: {{ $json.phone }}\n• Quan tâm: {{ $json.interest }}\n• Nguồn UTM: {{ $json.utm_source }} / {{ $json.utm_campaign }}\n• Giờ VN: {{ $json.timestamp_vn }}"
+      },
+      "id": "notify-telegram",
+      "name": "4. Báo Sales Telegram <10s",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [710, 350]
+    }
+  ],
+  "connections": {
+    "1. Nhận Lead Website": {
+      "main": [[{ "node": "2. Chuẩn hoá SĐT & UTM", "type": "main", "index": 0 }]]
+    },
+    "2. Chuẩn hoá SĐT & UTM": {
+      "main": [[
+        { "node": "3. Lưu Google Sheets CRM", "type": "main", "index": 0 },
+        { "node": "4. Báo Sales Telegram <10s", "type": "main", "index": 0 }
+      ]]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Ho_Chi_Minh"
+  }
+}
